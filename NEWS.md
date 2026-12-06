@@ -16,6 +16,10 @@
   to lock instead of removing the key and leaving them decrypted.
 * Fix `status` skipping every file after a symlink or submodule whose name
   contains whitespace.
+* Files of 4 GiB or more are now rejected with "file too long to encrypt
+  securely" before being encrypted.  They were already impossible to
+  encrypt, but git-crypt read them entirely and then failed with a crypto
+  error.
 
 ## v0.9.1 (2026-11-13)
 * Releases now include installer packages: a `.pkg` for macOS, an

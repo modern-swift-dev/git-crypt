@@ -71,7 +71,7 @@ public:
 		NONCE_LEN	= 12,
 		KEY_LEN		= AES_KEY_LEN,
 		BLOCK_LEN	= 16,
-		MAX_CRYPT_BYTES	= (1ULL<<32)*16 // Don't encrypt more than this or the CTR value will repeat itself
+		MAX_CRYPT_BYTES	= (1ULL<<32)    // Encrypt less than this: byte_counter is 32 bits, and process() throws when it wraps
 	};
 
 private:
