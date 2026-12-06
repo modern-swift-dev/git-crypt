@@ -2594,7 +2594,7 @@ int status (int argc, const char** argv)
 					git_add_command.push_back("--");
 					git_add_command.push_back(filename);
 					if (!successful_exit(exec_command(git_add_command))) {
-						throw Error("'git-add' failed");
+						throw Error("'git add' failed");
 					}
 					if (check_if_file_is_encrypted(filename)) {
 						out << filename << ": staged encrypted version" << std::endl;
