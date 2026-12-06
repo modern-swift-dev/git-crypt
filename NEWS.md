@@ -23,6 +23,8 @@
 * Fix system error messages on Windows: errors from C runtime functions
   (such as `chdir`) showed an unrelated Windows error message, and Windows
   error messages lacked the `: ` separator and ended with a line break.
+* Remove the undocumented `refresh` command, which only printed "not yet
+  implemented".
 
 ## v0.9.1 (2026-11-13)
 * Releases now include installer packages: a `.pkg` for macOS, an
