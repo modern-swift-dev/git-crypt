@@ -33,6 +33,21 @@
 #include "coprocess.hpp"
 #include <string>
 #include <iostream>
+#include <cstring>
+
+std::string System_error::message () const
+{
+	std::string	mesg(action);
+	if (!target.empty()) {
+		mesg += ": ";
+		mesg += target;
+	}
+	if (error) {
+		mesg += ": ";
+		mesg += std::strerror(error);
+	}
+	return mesg;
+}
 
 int exec_command (const std::vector<std::string>& args)
 {

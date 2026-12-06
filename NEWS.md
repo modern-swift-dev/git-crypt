@@ -20,6 +20,9 @@
   securely" before being encrypted.  They were already impossible to
   encrypt, but git-crypt read them entirely and then failed with a crypto
   error.
+* Fix system error messages on Windows: errors from C runtime functions
+  (such as `chdir`) showed an unrelated Windows error message, and Windows
+  error messages lacked the `: ` separator and ended with a line break.
 
 ## v0.9.1 (2026-11-13)
 * Releases now include installer packages: a `.pkg` for macOS, an

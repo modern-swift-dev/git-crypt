@@ -46,20 +46,6 @@
 #include <cstddef>
 #include <algorithm>
 
-std::string System_error::message () const
-{
-	std::string	mesg(action);
-	if (!target.empty()) {
-		mesg += ": ";
-		mesg += target;
-	}
-	if (error) {
-		mesg += ": ";
-		mesg += strerror(error);
-	}
-	return mesg;
-}
-
 void	temp_fstream::open (std::ios_base::openmode mode)
 {
 	close();
@@ -157,9 +143,11 @@ void	create_protected_file (const char* path)
 	close(fd);
 }
 
-int util_rename (const char* from, const char* to)
+void util_rename (const char* from, const char* to)
 {
-	return rename(from, to);
+	if (rename(from, to) == -1) {
+		throw System_error("rename", to, errno);
+	}
 }
 
 std::vector<std::string> get_directory_contents (const char* path)
