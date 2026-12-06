@@ -188,6 +188,82 @@ In the latter case no `--force` is needed (nothing exists yet), just run
 `add-gpg-user` again.  A re-encrypt with `--force` is also the way to
 refresh the stored copy after a key change.
 
+## Removing a collaborator
+
+git-crypt has no `rm-gpg-user` command yet (see
+[issue #16](https://github.com/modern-swift-dev/git-crypt/issues/16)), but
+you can revoke someone's access to **future** commits by hand: move the
+encrypted files to a new key that the person doesn't have.
+
+> **What this does not do.**  Anything the person could read before, they
+> can still read: every commit made before the change is encrypted with the
+> old key, which they have (git-crypt keeps the decrypted key in
+> `.git/git-crypt/keys/` once a repository is unlocked, and they may have
+> copied it or the files).  Deleting their `.gpg` file alone is not enough
+> for the same reason.  **Treat every secret they could read as compromised
+> and change it** (rotate passwords, API keys and so on); moving to a new
+> key only protects the new values.
+
+In this example Bob leaves and Alice stays.  Run the steps in an unlocked
+copy of the repository, and pick any valid key name for the new key; this
+example uses `v2` (the next rotation would use `v3`).
+
+**1. Create the new key and give it to the people who stay:**
+
+    git-crypt init -k v2
+    git-crypt add-gpg-user -k v2 --trusted alice@example.com
+
+(`add-gpg-user` commits Alice's encrypted copy of `v2`; `--trusted` works
+as in [step 3](#3-add-the-collaborator) above.  Add every remaining
+collaborator, including yourself.)
+
+**2. Encrypt the files with the new key.**  In `.gitattributes`, change
+`filter=git-crypt diff=git-crypt` to `filter=git-crypt-v2 diff=git-crypt-v2`
+(for a named key `KEY`, change `git-crypt-KEY` to `git-crypt-v2`), then
+re-encrypt every file and commit:
+
+    git add .gitattributes
+    git add --renormalize .
+    git commit -m 'Encrypt secrets with key v2'
+
+`git add --renormalize` runs every file through its (new) filter again, so
+the commit stores the files encrypted with `v2`.
+
+**3. Take the person off the old key.**  Find their fingerprint with
+`git-crypt ls-gpg-users`, then:
+
+    git rm .git-crypt/keys/default/0/<BOB'S FINGERPRINT>.gpg
+    git commit -m 'Remove Bob from the old key'
+
+The people who stay keep their copy of the old key, so `git-crypt unlock`
+still unlocks both keys for them, and older commits still check out
+decrypted.  Bob can no longer unlock the repository with GPG, and his copy
+of the old key doesn't decrypt anything committed with `v2`.
+
+**4. Push, change the secrets, and tell the people who stay.**  After
+pulling, they run `git-crypt unlock` again to install `v2` (until then,
+`git-crypt status -r` shows `v2: locked` and the files stay encrypted).
+Fresh clones just run `git-crypt unlock` as usual.
+
+**Other branches.**  A branch only uses `v2` once it has the new
+`.gitattributes`: until then, anything committed on it is still encrypted
+with the old key.  Merge (or cherry-pick) the change into every branch that
+will get new secrets.
+
+**People with a symmetric key.**  If you gave the old key to people with
+`git-crypt export-key` instead of (or as well as) GPG, do steps 1 to 2
+(skipping `add-gpg-user` for them), then export the new key and give it to
+the people who stay, the same way you gave them the old one:
+
+    git-crypt export-key -k v2 /path/to/v2.key
+
+They unlock with both files, so older commits stay readable:
+
+    git-crypt unlock /path/to/old.key /path/to/v2.key
+
+The person who leaves keeps only the old key, which doesn't decrypt anything
+committed with `v2`.
+
 ## Troubleshooting
 
 Messages below are quoted from the current development version of git-crypt

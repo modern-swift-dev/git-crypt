@@ -2088,6 +2088,8 @@ void help_rm_gpg_user (std::ostream& out)
 int rm_gpg_user (int argc, const char** argv) // TODO
 {
 	std::clog << "Error: rm-gpg-user is not yet implemented." << std::endl;
+	std::clog << "To revoke someone's access to future commits by hand, see \"Removing a collaborator\" in" << std::endl;
+	std::clog << "https://github.com/modern-swift-dev/git-crypt/blob/main/doc/gpg.md#removing-a-collaborator" << std::endl;
 	return 1;
 }
 
