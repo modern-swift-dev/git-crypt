@@ -381,14 +381,14 @@ git-crypt does not hide when a file does or doesn't change, the length
 of a file, or the fact that two files are identical (see "Security"
 section above).
 
-git-crypt does not support revoking access to an encrypted repository
-which was previously granted. This applies to both multi-user GPG
-mode (there's no del-gpg-user command to complement add-gpg-user)
-and also symmetric key mode (there's no support for rotating the key).
-This is because it is an inherently complex problem in the context
-of historical data. For example, even if a key was rotated at one
-point in history, a user having the previous key can still access
-previous repository history. This problem is discussed in more detail in
+git-crypt has no command to revoke access that was previously granted
+(there's no `rm-gpg-user` to complement `add-gpg-user`, and no automatic
+key rotation for GPG or symmetric key users).  You can revoke access to
+*future* commits by hand, by moving the encrypted files to a new key: see
+[Removing a collaborator](doc/gpg.md#removing-a-collaborator).  Nothing
+can revoke access to *history*: anyone who had the old key can still
+decrypt every commit made before the change, so the secrets they could
+read must be changed.  This problem is discussed in more detail in
 <https://github.com/AGWA/git-crypt/issues/47>.
 
 Files encrypted with git-crypt are not compressible.  Even the smallest

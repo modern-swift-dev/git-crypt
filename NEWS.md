@@ -29,6 +29,8 @@
   mode 0600 on Unix).  Run `git-crypt unlock` again in each unlocked
   repository to protect keys written by earlier versions.  On every platform,
   overwriting an existing key file now also restricts it.
+* Document how to revoke someone's access to future commits by hand
+  ("Removing a collaborator" in doc/gpg.md); `rm-gpg-user` points to it.
 
 ## v0.9.1 (2026-11-13)
 * Releases now include installer packages: a `.pkg` for macOS, an
