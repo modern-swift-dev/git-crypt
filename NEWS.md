@@ -10,6 +10,10 @@
   that can't be keys (directories, or names that aren't key names).
   `lock --all` used to delete such files, and stopped with a system error
   at a directory, leaving the repository partly locked.
+* Handle encrypted files with merge conflicts: `status` lists them once
+  (instead of once per side of the merge), `status -f` no longer stages
+  them (which marked the conflict as resolved), and `lock --force` refuses
+  to lock instead of removing the key and leaving them decrypted.
 
 ## v0.9.1 (2026-11-13)
 * Releases now include installer packages: a `.pkg` for macOS, an

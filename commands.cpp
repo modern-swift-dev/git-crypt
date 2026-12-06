@@ -774,11 +774,13 @@ static bool is_git_file_mode (const std::string& mode)
 // Which index entries get_tracked_files_with_filter() lists
 enum Tracked_files_scope {
 	ALL_TRACKED_FILES,		// every regular file in the index
-	CHECKED_OUT_TRACKED_FILES	// excluding skip-worktree entries (e.g. outside a sparse checkout)
+	CHECKED_OUT_TRACKED_FILES,	// excluding skip-worktree entries (e.g. outside a sparse checkout)
+	UNMERGED_TRACKED_FILES		// only files with merge conflicts
 };
 
 // Lists the regular files in the index (of the current worktree), along with the
-// value of their "filter" attribute (empty if unspecified).
+// value of their "filter" attribute (empty if unspecified).  A file with merge
+// conflicts, which has an index entry per side of the merge, is listed once.
 static void get_tracked_files_with_filter (std::vector<std::pair<std::string, std::string> >& files, Tracked_files_scope scope)
 {
 	// git ls-files -ctsz -- path_to_top
@@ -797,6 +799,7 @@ static void get_tracked_files_with_filter (std::vector<std::pair<std::string, st
 	ls_files.spawn(ls_files_command);
 
 	Attribute_lookup		attributes;
+	std::string			last_listed_filename;
 
 	while (ls_files_stdout->peek() != -1) {
 		std::string		tag;
@@ -814,9 +817,14 @@ static void get_tracked_files_with_filter (std::vector<std::pair<std::string, st
 		if (scope == CHECKED_OUT_TRACKED_FILES && tag == "S") {
 			continue;
 		}
+		// Stage 0 is a merged entry; stages 1-3 are the sides of a merge conflict.
+		if (scope == UNMERGED_TRACKED_FILES && stage == "0") {
+			continue;
+		}
 
-		if (is_git_file_mode(mode)) {
+		if (is_git_file_mode(mode) && filename != last_listed_filename) {
 			files.push_back(std::make_pair(filename, attributes.get(filename).first));
+			last_listed_filename = filename;
 		}
 	}
 
@@ -827,11 +835,11 @@ static void get_tracked_files_with_filter (std::vector<std::pair<std::string, st
 	attributes.finish();
 }
 
-// Lists the checked-out files that are encrypted with the given key.
-static void get_encrypted_files (std::vector<std::string>& files, const char* key_name)
+// Lists the files in the given scope that are encrypted with the given key.
+static void get_encrypted_files (std::vector<std::string>& files, const char* key_name, Tracked_files_scope scope)
 {
 	std::vector<std::pair<std::string, std::string> >	tracked_files;
-	get_tracked_files_with_filter(tracked_files, CHECKED_OUT_TRACKED_FILES);
+	get_tracked_files_with_filter(tracked_files, scope);
 
 	const std::string	wanted_attribute(attribute_name(key_name));
 	for (std::vector<std::pair<std::string, std::string> >::const_iterator file(tracked_files.begin()); file != tracked_files.end(); ++file) {
@@ -1000,7 +1008,7 @@ static bool checkout_encrypted_files (const std::vector<std::string>& worktrees,
 		std::vector<std::string>	encrypted_files;
 		for (std::vector<const char*>::const_iterator key_name(key_names.begin()); key_name != key_names.end(); ++key_name) {
 			const std::size_t	first_file = encrypted_files.size();
-			get_encrypted_files(encrypted_files, *key_name);
+			get_encrypted_files(encrypted_files, *key_name, CHECKED_OUT_TRACKED_FILES);
 
 			if (report_kind != NO_REPORT) {
 				report << (report_kind == REPORT_DECRYPTED_FILES ? "Decrypted" : "Encrypted") << " with key '" << (*key_name ? *key_name : "default") << "'";
@@ -1031,6 +1039,33 @@ static bool checkout_encrypted_files (const std::vector<std::string>& worktrees,
 	change_directory(original_directory);
 	std::cout << report.str();
 	return true;
+}
+
+// Prints, to stderr, the files encrypted with the given keys that have merge conflicts,
+// in every worktree.  Returns true if there are any.
+static bool print_unmerged_encrypted_files (const std::vector<std::string>& worktrees, const std::vector<const char*>& key_names)
+{
+	const std::string	original_directory(get_current_directory());
+	bool			any_unmerged = false;
+
+	for (std::vector<std::string>::const_iterator worktree(worktrees.begin()); worktree != worktrees.end(); ++worktree) {
+		change_directory(*worktree);
+
+		std::vector<std::string>	unmerged_files;
+		for (std::vector<const char*>::const_iterator key_name(key_names.begin()); key_name != key_names.end(); ++key_name) {
+			get_encrypted_files(unmerged_files, *key_name, UNMERGED_TRACKED_FILES);
+		}
+		if (!unmerged_files.empty()) {
+			std::clog << "Error: encrypted files have merge conflicts in " << *worktree << ":" << std::endl;
+			for (std::vector<std::string>::const_iterator file(unmerged_files.begin()); file != unmerged_files.end(); ++file) {
+				std::clog << "    " << *file << std::endl;
+			}
+			any_unmerged = true;
+		}
+	}
+
+	change_directory(original_directory);
+	return any_unmerged;
 }
 
 // Returns the name of a key for use in messages: the key name, or "default".
@@ -1518,7 +1553,7 @@ static bool repo_already_uses_key (const char* key_name, std::string& evidence)
 	}
 
 	std::vector<std::string>	files;
-	get_encrypted_files(files, key_name);
+	get_encrypted_files(files, key_name, CHECKED_OUT_TRACKED_FILES);
 	for (std::vector<std::string>::const_iterator file(files.begin()); file != files.end(); ++file) {
 		if (check_if_file_is_encrypted(*file)) {
 			evidence = "it has files encrypted with it, such as " + *file;
@@ -1830,27 +1865,20 @@ int lock (int argc, const char** argv)
 		return 1;
 	}
 
-	// 2. deconfigure the git filters and remove decrypted keys
+	// 2. Find the keys to lock
 	std::vector<std::string>	installed_key_names; // owns the strings pointed to by key_names
 	std::vector<const char*>	key_names;
 	if (all_keys) {
-		// deconfigure for all keys
 		installed_key_names = get_installed_key_names();
 		if (installed_key_names.empty()) {
 			std::clog << "Error: this repository is already locked." << std::endl;
 			return 1;
 		}
-
 		for (std::vector<std::string>::const_iterator installed_key_name(installed_key_names.begin()); installed_key_name != installed_key_names.end(); ++installed_key_name) {
-			const char* this_key_name = (*installed_key_name == "default" ? 0 : installed_key_name->c_str());
-			remove_file(get_internal_key_path(this_key_name));
-			deconfigure_git_filters(this_key_name);
-			key_names.push_back(this_key_name);
+			key_names.push_back(*installed_key_name == "default" ? 0 : installed_key_name->c_str());
 		}
 	} else {
-		// just handle the given key
-		std::string	internal_key_path(get_internal_key_path(key_name));
-		if (access(internal_key_path.c_str(), F_OK) == -1 && errno == ENOENT) {
+		if (access(get_internal_key_path(key_name).c_str(), F_OK) == -1 && errno == ENOENT) {
 			std::clog << "Error: this repository is already locked";
 			if (key_name) {
 				std::clog << " with key '" << key_name << "'";
@@ -1858,13 +1886,23 @@ int lock (int argc, const char** argv)
 			std::clog << "." << std::endl;
 			return 1;
 		}
-
-		remove_file(internal_key_path);
-		deconfigure_git_filters(key_name);
 		key_names.push_back(key_name);
 	}
 
-	// 3. Check out the files that are currently decrypted but should be encrypted, in every worktree.
+	// 3. Refuse to lock if an encrypted file has merge conflicts (possible with --force):
+	// 'git checkout' can't check it out, so it would stay decrypted after the key is removed.
+	if (print_unmerged_encrypted_files(worktrees, key_names)) {
+		std::clog << "Please resolve the merge conflicts (or abort the merge) before running 'git-crypt lock'." << std::endl;
+		return 1;
+	}
+
+	// 4. deconfigure the git filters and remove decrypted keys
+	for (std::vector<const char*>::const_iterator this_key_name(key_names.begin()); this_key_name != key_names.end(); ++this_key_name) {
+		remove_file(get_internal_key_path(*this_key_name));
+		deconfigure_git_filters(*this_key_name);
+	}
+
+	// 5. Check out the files that are currently decrypted but should be encrypted, in every worktree.
 	if (!checkout_encrypted_files(worktrees, key_names, verbose ? REPORT_ENCRYPTED_FILES : NO_REPORT)) {
 		std::clog << "git-crypt has been locked up but existing decrypted files have not been encrypted" << std::endl;
 		return 1;
@@ -2488,15 +2526,16 @@ int status (int argc, const char** argv)
 	Attribute_lookup		attributes;
 	std::map<std::string, bool>	key_is_unlocked;	// by filter attribute; filled lazily
 	std::set<std::string>		locked_keys_of_unencrypted_blobs; // key names ("default" for the default key)
+	std::string			last_tracked_filename;
 
 	while (output.peek() != -1) {
 		std::string		tag;
 		std::string		object_id;
+		std::string		stage;
 		std::string		filename;
 		output >> tag;
 		if (tag != "?") {
 			std::string	mode;
-			std::string	stage;
 			output >> mode >> object_id >> stage;
 			if (!is_git_file_mode(mode)) {
 				continue;
@@ -2504,6 +2543,15 @@ int status (int argc, const char** argv)
 		}
 		output.get(); // the tab (or, after "?", the space) before the filename - not std::ws, which would also eat leading whitespace of the filename
 		std::getline(output, filename, '\0');
+
+		// A file with merge conflicts has an entry per side of the merge (stages 1-3): report it once.
+		const bool		unmerged = tag != "?" && stage != "0";
+		if (tag != "?") {
+			if (filename == last_tracked_filename) {
+				continue;
+			}
+			last_tracked_filename = filename;
+		}
 
 		const std::pair<std::string, std::string> file_attrs(attributes.get(filename));
 
@@ -2523,7 +2571,11 @@ int status (int argc, const char** argv)
 				}
 			}
 
-			if (fix_problems && blob_is_unencrypted && key_is_locked) {
+			if (fix_problems && blob_is_unencrypted && unmerged) {
+				// 'git add' would mark the conflict as resolved
+				std::clog << "Error: " << filename << ": cannot stage encrypted version because it has merge conflicts - please resolve them first" << std::endl;
+				++nbr_of_fix_errors;
+			} else if (fix_problems && blob_is_unencrypted && key_is_locked) {
 				std::clog << "Error: " << filename << ": cannot stage encrypted version because the repository is locked";
 				if (key_name) {
 					std::clog << " with key '" << key_name << "'";
