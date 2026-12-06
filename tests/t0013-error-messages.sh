@@ -214,3 +214,17 @@ scenario_system_error_message_format ()
 	esac
 	assert_not_contains "$stderr" "$(printf '\r')"
 }
+
+# 'refresh' was a stub that only said "not yet implemented"; it's gone.
+scenario_refresh_is_not_a_command ()
+{
+	new_encrypted_repo
+	run git-crypt refresh
+	assert_status 2
+	assert_contains "$stderr" "'refresh' is not a git-crypt command"
+	run git-crypt help refresh
+	assert_status 1
+	assert_contains "$stderr" "'refresh' is not a git-crypt command"
+	run git-crypt refresh-filters
+	assert_status 0
+}

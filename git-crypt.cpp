@@ -50,7 +50,6 @@ static void print_usage (std::ostream& out)
 	out << "Common commands:" << std::endl;
 	out << "  init                 generate a key and prepare repo to use git-crypt" << std::endl;
 	out << "  status               display which files are encrypted" << std::endl;
-	//out << "  refresh              ensure all files in the repo are properly decrypted" << std::endl;
 	out << "  lock                 de-configure git-crypt and re-encrypt files in work tree" << std::endl;
 	out << "  refresh-filters      rewrite the filter commands (after moving git-crypt)" << std::endl;
 	out << std::endl;
@@ -104,8 +103,6 @@ static bool help_for_command (const char* command, std::ostream& out)
 		help_keygen(out);
 	} else if (std::strcmp(command, "migrate-key") == 0) {
 		help_migrate_key(out);
-	} else if (std::strcmp(command, "refresh") == 0) {
-		help_refresh(out);
 	} else if (std::strcmp(command, "refresh-filters") == 0) {
 		help_refresh_filters(out);
 	} else if (std::strcmp(command, "status") == 0) {
@@ -217,9 +214,6 @@ try {
 		}
 		if (std::strcmp(command, "migrate-key") == 0) {
 			return migrate_key(argc, argv);
-		}
-		if (std::strcmp(command, "refresh") == 0) {
-			return refresh(argc, argv);
 		}
 		if (std::strcmp(command, "refresh-filters") == 0) {
 			return refresh_filters(argc, argv);

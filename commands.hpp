@@ -54,7 +54,6 @@ int ls_gpg_users (int argc, const char** argv);
 int export_key (int argc, const char** argv);
 int keygen (int argc, const char** argv);
 int migrate_key (int argc, const char** argv);
-int refresh (int argc, const char** argv);
 int refresh_filters (int argc, const char** argv);
 int status (int argc, const char** argv);
 
@@ -68,7 +67,6 @@ void help_ls_gpg_users (std::ostream&);
 void help_export_key (std::ostream&);
 void help_keygen (std::ostream&);
 void help_migrate_key (std::ostream&);
-void help_refresh (std::ostream&);
 void help_refresh_filters (std::ostream&);
 void help_status (std::ostream&);
 
