@@ -163,9 +163,9 @@ void create_protected_file (const char* path) // TODO
 
 int util_rename (const char* from, const char* to)
 {
-	// On Windows OS, it is necessary to ensure target file doesn't exist
-	unlink(to);
-	return rename(from, to);
+	// rename() fails on Windows if the target exists, and deleting the target first
+	// would lose it if the rename then failed.  MoveFileEx replaces it in one step.
+	return MoveFileExA(from, to, MOVEFILE_REPLACE_EXISTING) ? 0 : -1;
 }
 
 std::vector<std::string> get_directory_contents (const char* path)
