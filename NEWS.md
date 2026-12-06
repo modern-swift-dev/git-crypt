@@ -25,6 +25,10 @@
   error messages lacked the `: ` separator and ended with a line break.
 * Remove the undocumented `refresh` command, which only printed "not yet
   implemented".
+* On Windows, key files are now accessible only to the current user (like
+  mode 0600 on Unix).  Run `git-crypt unlock` again in each unlocked
+  repository to protect keys written by earlier versions.  On every platform,
+  overwriting an existing key file now also restricts it.
 
 ## v0.9.1 (2026-11-13)
 * Releases now include installer packages: a `.pkg` for macOS, an

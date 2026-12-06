@@ -86,7 +86,7 @@ void		write_be32 (std::ostream& out, uint32_t);
 void*		explicit_memset (void* s, int c, size_t n);	// memset that won't be optimized away
 bool		leakless_equals (const void* a, const void* b, size_t len); // compare bytes w/o leaking timing
 void		init_std_streams ();
-void		create_protected_file (const char* path); // create empty file accessible only by current user
+void		create_protected_file (const char* path); // create the file if needed (without truncating it), and make it accessible only by the current user
 void		util_rename (const char* from, const char* to); // replaces `to` if it exists; throws System_error on failure
 std::vector<std::string> get_directory_contents (const char* path);
 

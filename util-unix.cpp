@@ -140,6 +140,19 @@ void	create_protected_file (const char* path)
 	if (fd == -1) {
 		throw System_error("open", path, errno);
 	}
+	// The mode given to open() only applies if it creates the file.
+	if (fchmod(fd, 0600) == -1) {
+		const int	error = errno;
+		struct stat	status;
+		const bool	owned = fstat(fd, &status) == 0 && status.st_uid == geteuid();
+		close(fd);
+		if (!owned) {
+			throw System_error("fchmod", path, error);
+		}
+		// We own the file, so the file system can't store permissions (e.g. FAT).
+		std::clog << "Warning: " << path << ": the file system doesn't support restricting this file to the current user (" << strerror(error) << ")" << std::endl;
+		return;
+	}
 	close(fd);
 }
 
