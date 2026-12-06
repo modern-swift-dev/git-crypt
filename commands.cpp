@@ -893,6 +893,18 @@ static void add_key_names_from_directory (std::set<std::string>& key_names, cons
 	}
 }
 
+// Returns the entries of the internal keys directory, one per installed (that is,
+// unlocked) key: "default" for the default key, or the key name.  Returns nothing
+// if the directory doesn't exist (e.g. in a clone that was never unlocked).
+static std::vector<std::string> get_installed_key_dirents ()
+{
+	const std::string	internal_keys_path(get_internal_keys_path());
+	if (access(internal_keys_path.c_str(), F_OK) != 0) {
+		return std::vector<std::string>();
+	}
+	return get_directory_contents(internal_keys_path.c_str());
+}
+
 // Adds the key of every git-crypt filter configured in the Git config.
 static void add_key_names_from_filter_config (std::set<std::string>& key_names)
 {
@@ -1782,9 +1794,7 @@ int lock (int argc, const char** argv)
 	if (if_unlocked) {
 		bool		already_locked;
 		if (all_keys) {
-			const std::string	internal_keys_path(get_internal_keys_path());
-			already_locked = access(internal_keys_path.c_str(), F_OK) != 0 ||
-			                 get_directory_contents(internal_keys_path.c_str()).empty();
+			already_locked = get_installed_key_dirents().empty();
 		} else {
 			already_locked = access(get_internal_key_path(key_name).c_str(), F_OK) != 0;
 		}
@@ -1812,7 +1822,11 @@ int lock (int argc, const char** argv)
 	std::vector<const char*>	key_names;
 	if (all_keys) {
 		// deconfigure for all keys
-		dirents = get_directory_contents(get_internal_keys_path().c_str());
+		dirents = get_installed_key_dirents();
+		if (dirents.empty()) {
+			std::clog << "Error: this repository is already locked." << std::endl;
+			return 1;
+		}
 
 		for (std::vector<std::string>::const_iterator dirent(dirents.begin()); dirent != dirents.end(); ++dirent) {
 			const char* this_key_name = (*dirent == "default" ? 0 : dirent->c_str());

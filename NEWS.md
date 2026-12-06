@@ -3,6 +3,9 @@
 ## Unreleased
 * Fix `lock`, `unlock` and `status` for files whose names start with
   whitespace (`lock` and `unlock` failed for the whole repository).
+* `lock --all` now reports "this repository is already locked" (and exits
+  with status 1, like `lock`) when no key is unlocked, instead of a system
+  error in a clone that was never unlocked, or silently succeeding.
 
 ## v0.9.1 (2026-11-13)
 * Releases now include installer packages: a `.pkg` for macOS, an
