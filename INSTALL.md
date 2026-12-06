@@ -171,9 +171,16 @@ Windows; the Release workflow builds the same way.*
 
 Cygwin is not tested or supported; use MSYS2.
 
-Windows support is less tested than Unix support.  In particular, it does not
-currently create key files with restrictive permissions, making it unsuitable
-for use on a multi-user system.  Bug reports and patches are most welcome!
+Windows support is less tested than Unix support.  Bug reports and patches are
+most welcome!
+
+git-crypt makes the key files it writes accessible only to the current user
+(like mode 0600 on Unix): owned by that user, with an ACL granting only that
+user access.  git-crypt 0.9.1 and earlier didn't, so key files they wrote
+inherited the folder's ACL.  To protect such a key, run `git-crypt unlock`
+again in each unlocked repository (with the same GPG key or key file), and
+re-export any key files you made with `git-crypt export-key`.  On a file
+system without ACLs (such as FAT), git-crypt prints a warning instead.
 
 
 ### Building a static binary on Linux

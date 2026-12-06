@@ -32,6 +32,7 @@
 #include <stdio.h>
 #include <fcntl.h>
 #include <windows.h>
+#include <aclapi.h>
 #include <vector>
 #include <cstring>
 #include <algorithm>
@@ -167,8 +168,90 @@ static void	init_std_streams_platform ()
 	_setmode(_fileno(stdout), _O_BINARY);
 }
 
-void create_protected_file (const char* path) // TODO
+// Returns the SID of the user running git-crypt, in `buffer`.
+static PSID get_current_user_sid (std::vector<unsigned char>& buffer)
 {
+	HANDLE		token;
+	if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+		throw Win32_error("OpenProcessToken", "", GetLastError());
+	}
+	DWORD		len = 0;
+	GetTokenInformation(token, TokenUser, nullptr, 0, &len);
+	buffer.resize(len);
+	if (len == 0 || !GetTokenInformation(token, TokenUser, buffer.data(), len, &len)) {
+		const DWORD	error = GetLastError();
+		CloseHandle(token);
+		throw Win32_error("GetTokenInformation", "", error);
+	}
+	CloseHandle(token);
+	return reinterpret_cast<TOKEN_USER*>(buffer.data())->User.Sid;
+}
+
+// Like Unix mode 0600: the file is owned by the current user, and its ACL has a single
+// entry, granting the current user full control, and inherits nothing.
+void create_protected_file (const char* path)
+{
+	std::vector<unsigned char>	user_buffer;
+	PSID				user = get_current_user_sid(user_buffer);
+
+	EXPLICIT_ACCESS_A		access;
+	ZeroMemory(&access, sizeof(access));
+	access.grfAccessPermissions = FILE_ALL_ACCESS;
+	access.grfAccessMode = SET_ACCESS;
+	access.grfInheritance = NO_INHERITANCE;
+	access.Trustee.TrusteeForm = TRUSTEE_IS_SID;
+	access.Trustee.TrusteeType = TRUSTEE_IS_USER;
+	access.Trustee.ptstrName = reinterpret_cast<LPSTR>(user);
+
+	PACL				acl = nullptr;
+	const DWORD			acl_error = SetEntriesInAclA(1, &access, nullptr, &acl);
+	if (acl_error != ERROR_SUCCESS) {
+		throw Win32_error("SetEntriesInAcl", path, acl_error);
+	}
+
+	try {
+		// A new file gets the protected ACL when it is created, so it is never readable by others...
+		SECURITY_DESCRIPTOR	descriptor;
+		if (!InitializeSecurityDescriptor(&descriptor, SECURITY_DESCRIPTOR_REVISION) ||
+		    !SetSecurityDescriptorOwner(&descriptor, user, FALSE) ||
+		    !SetSecurityDescriptorDacl(&descriptor, TRUE, acl, FALSE) ||
+		    !SetSecurityDescriptorControl(&descriptor, SE_DACL_PROTECTED, SE_DACL_PROTECTED)) {
+			throw Win32_error("InitializeSecurityDescriptor", path, GetLastError());
+		}
+		SECURITY_ATTRIBUTES	attributes;
+		attributes.nLength = sizeof(attributes);
+		attributes.lpSecurityDescriptor = &descriptor;
+		attributes.bInheritHandle = FALSE;
+
+		HANDLE			fh = CreateFileA(path, GENERIC_WRITE, 0, &attributes, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+		if (fh == INVALID_HANDLE_VALUE) {
+			throw Win32_error("CreateFileA", path, GetLastError());
+		}
+		CloseHandle(fh);
+
+		// ...unless the file system can't store ACLs at all (e.g. FAT).
+		char			volume[MAX_PATH + 1];
+		DWORD			file_system_flags = 0;
+		if (!GetVolumePathNameA(path, volume, sizeof(volume)) ||
+		    !GetVolumeInformationA(volume, nullptr, 0, nullptr, nullptr, &file_system_flags, nullptr, 0)) {
+			throw Win32_error("GetVolumeInformationA", path, GetLastError());
+		}
+		if (!(file_system_flags & FILE_PERSISTENT_ACLS)) {
+			std::clog << "Warning: " << path << ": the file system doesn't support restricting this file to the current user" << std::endl;
+		} else {
+			// An existing file keeps its ACL when opened, so set it (and the owner) either way.
+			const DWORD	error = SetNamedSecurityInfoA(const_cast<char*>(path), SE_FILE_OBJECT,
+			                                              OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
+			                                              user, nullptr, acl, nullptr);
+			if (error != ERROR_SUCCESS) {
+				throw Win32_error("SetNamedSecurityInfoA", path, error);
+			}
+		}
+	} catch (...) {
+		LocalFree(acl);
+		throw;
+	}
+	LocalFree(acl);
 }
 
 void util_rename (const char* from, const char* to)
