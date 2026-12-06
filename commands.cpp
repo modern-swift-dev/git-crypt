@@ -805,7 +805,8 @@ static void get_tracked_files_with_filter (std::vector<std::pair<std::string, st
 		std::string		stage;
 		std::string		filename;
 		// Example: H 100644 06ec22e5ed0de9280731ef000a10f9c3fbc26338 0\tafile\0
-		*ls_files_stdout >> tag >> mode >> object_id >> stage >> std::ws;
+		*ls_files_stdout >> tag >> mode >> object_id >> stage;
+		ls_files_stdout->get(); // the tab before the filename (not std::ws, which would also eat leading whitespace of the filename)
 		std::getline(*ls_files_stdout, filename, '\0');
 
 		// Tag "S" marks a skip-worktree entry: the file is not checked out (for example
@@ -2474,7 +2475,7 @@ int status (int argc, const char** argv)
 				continue;
 			}
 		}
-		output >> std::ws;
+		output.get(); // the tab (or, after "?", the space) before the filename - not std::ws, which would also eat leading whitespace of the filename
 		std::getline(output, filename, '\0');
 
 		const std::pair<std::string, std::string> file_attrs(attributes.get(filename));

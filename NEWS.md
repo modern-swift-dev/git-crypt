@@ -1,5 +1,9 @@
 # Change Log
 
+## Unreleased
+* Fix `lock`, `unlock` and `status` for files whose names start with
+  whitespace (`lock` and `unlock` failed for the whole repository).
+
 ## v0.9.1 (2026-11-13)
 * Releases now include installer packages: a `.pkg` for macOS, an
   installer for Windows that adds git-crypt to `PATH`, and `.deb`, `.rpm`,
