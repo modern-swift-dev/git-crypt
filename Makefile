@@ -56,6 +56,13 @@ build-bin: git-crypt
 git-crypt: $(OBJFILES)
 	$(CXX) $(CXXFLAGS) -o $@ $(OBJFILES) $(LDFLAGS)
 
+# Like make's built-in rule, but also writes a .d file listing the headers (and other
+# #included files) each object depends on, so that changing one rebuilds the object.
+%.o: %.cpp
+	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -MMD -MP -c -o $@ $<
+
+-include $(OBJFILES:.o=.d) tests/crypto-kat.d
+
 util.o: util.cpp util-unix.cpp util-win32.cpp
 coprocess.o: coprocess.cpp coprocess-unix.cpp coprocess-win32.cpp
 
@@ -86,7 +93,7 @@ CLEAN_TARGETS := clean-bin $(CLEAN_MAN_TARGETS-$(ENABLE_MAN))
 clean: $(CLEAN_TARGETS)
 
 clean-bin:
-	rm -f $(OBJFILES) git-crypt git-crypt.exe tests/crypto-kat.o tests/crypto-kat tests/crypto-kat.exe
+	rm -f $(OBJFILES) $(OBJFILES:.o=.d) git-crypt git-crypt.exe tests/crypto-kat.o tests/crypto-kat.d tests/crypto-kat tests/crypto-kat.exe
 
 clean-man:
 	rm -f man/man1/git-crypt.1
