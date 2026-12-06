@@ -28,9 +28,10 @@ OBJFILES += crypto-openssl-11.o
 LDFLAGS += -lcrypto
 
 # On Windows (e.g. MinGW in an MSYS2 shell, where make sees OS=Windows_NT),
-# OpenSSL and git-crypt need these system libraries.  They must come after -lcrypto.
+# OpenSSL and git-crypt need these system libraries (bcrypt for OpenSSL's random
+# number generator, when linked statically).  They must come after -lcrypto.
 ifeq ($(OS),Windows_NT)
-LDFLAGS += -lws2_32 -lcrypt32
+LDFLAGS += -lws2_32 -lcrypt32 -lbcrypt
 endif
 
 XSLTPROC ?= xsltproc
