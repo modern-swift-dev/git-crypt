@@ -155,3 +155,13 @@ scenario_never_prints_key_material ()
 	key_hex=$(od -An -tx1 < .git/git-crypt/keys/default | tr -d ' \n')
 	assert_not_contains "$(printf '%s%s' "$stdout" "$stderr" | od -An -tx1 | tr -d ' \n')" "${key_hex:40:32}"
 }
+
+scenario_stray_entries_in_internal_keys_directory_are_not_keys ()
+{
+	new_encrypted_repo
+	mkdir .git/git-crypt/keys/old
+	echo 'not a key' > .git/git-crypt/keys/notes.txt
+	run git-crypt status -r
+	assert_status 0
+	assert_eq "default: unlocked" "$stdout"
+}

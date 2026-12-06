@@ -893,16 +893,28 @@ static void add_key_names_from_directory (std::set<std::string>& key_names, cons
 	}
 }
 
-// Returns the entries of the internal keys directory, one per installed (that is,
-// unlocked) key: "default" for the default key, or the key name.  Returns nothing
-// if the directory doesn't exist (e.g. in a clone that was never unlocked).
-static std::vector<std::string> get_installed_key_dirents ()
+// Returns the names of the installed (that is, unlocked) keys: the regular files in
+// the internal keys directory that are named after a key ("default" for the default
+// key).  Anything else there (e.g. a backup a user left behind) is not a key and is
+// ignored.  Returns nothing if the directory doesn't exist (e.g. in a clone that was
+// never unlocked).
+static std::vector<std::string> get_installed_key_names ()
 {
-	const std::string	internal_keys_path(get_internal_keys_path());
+	std::vector<std::string>	key_names;
+	const std::string		internal_keys_path(get_internal_keys_path());
 	if (access(internal_keys_path.c_str(), F_OK) != 0) {
-		return std::vector<std::string>();
+		return key_names;
 	}
-	return get_directory_contents(internal_keys_path.c_str());
+	const std::vector<std::string>	dirents(get_directory_contents(internal_keys_path.c_str()));
+	for (std::vector<std::string>::const_iterator dirent(dirents.begin()); dirent != dirents.end(); ++dirent) {
+		std::string		key_name;
+		struct stat		st;
+		if (key_dirent_to_name(*dirent, key_name) &&
+		    stat((internal_keys_path + "/" + *dirent).c_str(), &st) == 0 && S_ISREG(st.st_mode)) {
+			key_names.push_back(key_name);
+		}
+	}
+	return key_names;
 }
 
 // Adds the key of every git-crypt filter configured in the Git config.
@@ -945,7 +957,8 @@ static std::vector<std::string> get_repo_key_names ()
 {
 	std::set<std::string>		key_names;
 	add_key_names_from_directory(key_names, get_repo_keys_path());
-	add_key_names_from_directory(key_names, get_internal_keys_path());
+	const std::vector<std::string>	installed_key_names(get_installed_key_names());
+	key_names.insert(installed_key_names.begin(), installed_key_names.end());
 	add_key_names_from_filter_config(key_names);
 
 	std::vector<std::pair<std::string, std::string> >	tracked_files;
@@ -1794,7 +1807,7 @@ int lock (int argc, const char** argv)
 	if (if_unlocked) {
 		bool		already_locked;
 		if (all_keys) {
-			already_locked = get_installed_key_dirents().empty();
+			already_locked = get_installed_key_names().empty();
 		} else {
 			already_locked = access(get_internal_key_path(key_name).c_str(), F_OK) != 0;
 		}
@@ -1818,18 +1831,18 @@ int lock (int argc, const char** argv)
 	}
 
 	// 2. deconfigure the git filters and remove decrypted keys
-	std::vector<std::string>	dirents; // owns the strings pointed to by key_names
+	std::vector<std::string>	installed_key_names; // owns the strings pointed to by key_names
 	std::vector<const char*>	key_names;
 	if (all_keys) {
 		// deconfigure for all keys
-		dirents = get_installed_key_dirents();
-		if (dirents.empty()) {
+		installed_key_names = get_installed_key_names();
+		if (installed_key_names.empty()) {
 			std::clog << "Error: this repository is already locked." << std::endl;
 			return 1;
 		}
 
-		for (std::vector<std::string>::const_iterator dirent(dirents.begin()); dirent != dirents.end(); ++dirent) {
-			const char* this_key_name = (*dirent == "default" ? 0 : dirent->c_str());
+		for (std::vector<std::string>::const_iterator installed_key_name(installed_key_names.begin()); installed_key_name != installed_key_names.end(); ++installed_key_name) {
+			const char* this_key_name = (*installed_key_name == "default" ? 0 : installed_key_name->c_str());
 			remove_file(get_internal_key_path(this_key_name));
 			deconfigure_git_filters(this_key_name);
 			key_names.push_back(this_key_name);

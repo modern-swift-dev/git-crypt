@@ -6,6 +6,10 @@
 * `lock --all` now reports "this repository is already locked" (and exits
   with status 1, like `lock`) when no key is unlocked, instead of a system
   error in a clone that was never unlocked, or silently succeeding.
+* `lock --all` and `status -r` now ignore entries of `.git/git-crypt/keys`
+  that can't be keys (directories, or names that aren't key names).
+  `lock --all` used to delete such files, and stopped with a system error
+  at a directory, leaving the repository partly locked.
 
 ## v0.9.1 (2026-11-13)
 * Releases now include installer packages: a `.pkg` for macOS, an
