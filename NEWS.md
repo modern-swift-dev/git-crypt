@@ -14,6 +14,8 @@
   (instead of once per side of the merge), `status -f` no longer stages
   them (which marked the conflict as resolved), and `lock --force` refuses
   to lock instead of removing the key and leaving them decrypted.
+* Fix `status` skipping every file after a symlink or submodule whose name
+  contains whitespace.
 
 ## v0.9.1 (2026-11-13)
 * Releases now include installer packages: a `.pkg` for macOS, an

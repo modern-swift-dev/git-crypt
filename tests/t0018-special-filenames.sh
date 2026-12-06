@@ -64,3 +64,20 @@ scenario_status_f_fixes_file_with_leading_space ()
 	assert_contains "$stdout" ' secret.txt: staged encrypted version'
 	assert_blob_encrypted ': secret.txt'
 }
+
+# A symlink (or submodule) is skipped by status; the files after it must
+# still be listed even if its name contains a space.
+scenario_status_lists_files_after_symlink_with_space ()
+{
+	new_encrypted_repo
+	# A symlink index entry, without needing symlink support in the filesystem.
+	blob=$(printf 'secret.txt' | git hash-object -w --stdin)
+	git update-index --add --cacheinfo 120000,"$blob",'my link'
+	echo 'top secret' > secret.txt
+	git add secret.txt
+	git commit -q -m 'Add files'
+	run git-crypt status
+	assert_status 0
+	assert_contains "$stdout" '    encrypted: secret.txt'
+	assert_not_contains "$stdout" 'my link'
+}

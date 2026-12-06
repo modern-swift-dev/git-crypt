@@ -2531,18 +2531,18 @@ int status (int argc, const char** argv)
 	while (output.peek() != -1) {
 		std::string		tag;
 		std::string		object_id;
+		std::string		mode;
 		std::string		stage;
 		std::string		filename;
 		output >> tag;
 		if (tag != "?") {
-			std::string	mode;
 			output >> mode >> object_id >> stage;
-			if (!is_git_file_mode(mode)) {
-				continue;
-			}
 		}
 		output.get(); // the tab (or, after "?", the space) before the filename - not std::ws, which would also eat leading whitespace of the filename
 		std::getline(output, filename, '\0');
+		if (tag != "?" && !is_git_file_mode(mode)) {
+			continue; // e.g. a symlink or a submodule
+		}
 
 		// A file with merge conflicts has an entry per side of the merge (stages 1-3): report it once.
 		const bool		unmerged = tag != "?" && stage != "0";
