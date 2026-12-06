@@ -39,15 +39,27 @@
 #include <fstream>
 #include <vector>
 
+// An error from a function that reports it in errno (on Windows, a C runtime function).
+// An error of 0 means no error code is known.
 struct System_error {
 	std::string	action;
 	std::string	target;
 	int		error;
 
 	System_error (const std::string& a, const std::string& t, int e) : action(a), target(t), error(e) { }
+	virtual ~System_error () { }
+
+	virtual std::string message () const;
+};
+
+#ifdef _WIN32
+// An error from a Windows API function, which reports it in GetLastError().
+struct Win32_error : System_error {
+	Win32_error (const std::string& a, const std::string& t, unsigned long e) : System_error(a, t, static_cast<int>(e)) { }
 
 	std::string message () const;
 };
+#endif
 
 class temp_fstream : public std::fstream {
 	std::string	filename;
@@ -75,7 +87,7 @@ void*		explicit_memset (void* s, int c, size_t n);	// memset that won't be optim
 bool		leakless_equals (const void* a, const void* b, size_t len); // compare bytes w/o leaking timing
 void		init_std_streams ();
 void		create_protected_file (const char* path); // create empty file accessible only by current user
-int		util_rename (const char*, const char*);
+void		util_rename (const char* from, const char* to); // replaces `to` if it exists; throws System_error on failure
 std::vector<std::string> get_directory_contents (const char* path);
 
 #endif

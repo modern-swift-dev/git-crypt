@@ -1235,9 +1235,7 @@ static void encrypt_repo_key (const char* key_name, const Key_file::Entry& key, 
 			                "Check it with 'gpg --list-keys " + collab->fingerprint + "'.  If it has expired,\n"
 			                "import an updated copy of the public key from its owner.");
 		}
-		if (util_rename(temp_path.c_str(), path.c_str()) != 0) {
-			throw System_error("rename", path, errno);
-		}
+		util_rename(temp_path.c_str(), path.c_str());
 		new_files->push_back(path);
 		written_collabs->push_back(*collab);
 	}

@@ -106,7 +106,7 @@ static HANDLE spawn_command (const std::vector<std::string>& command, HANDLE std
 				nullptr,	// use parent's current directory
 				&start_info,
 				&proc_info)) {
-		throw System_error("CreateProcess", cmdline, GetLastError());
+		throw Win32_error("CreateProcess", cmdline, GetLastError());
 	}
 
 	CloseHandle(proc_info.hThread);
@@ -147,12 +147,12 @@ std::ostream*	Coprocess::stdin_pipe ()
 
 		// Create a pipe for the child process's STDIN.
 		if (!CreatePipe(&stdin_pipe_reader, &stdin_pipe_writer, &sec_attr, 0)) {
-			throw System_error("CreatePipe", "", GetLastError());
+			throw Win32_error("CreatePipe", "", GetLastError());
 		}
 
 		// Ensure the write handle to the pipe for STDIN is not inherited.
 		if (!SetHandleInformation(stdin_pipe_writer, HANDLE_FLAG_INHERIT, 0)) {
-			throw System_error("SetHandleInformation", "", GetLastError());
+			throw Win32_error("SetHandleInformation", "", GetLastError());
 		}
 
 		stdin_pipe_ostream = new ofhstream(this, write_stdin);
@@ -186,12 +186,12 @@ std::istream*	Coprocess::stdout_pipe ()
 
 		// Create a pipe for the child process's STDOUT.
 		if (!CreatePipe(&stdout_pipe_reader, &stdout_pipe_writer, &sec_attr, 0)) {
-			throw System_error("CreatePipe", "", GetLastError());
+			throw Win32_error("CreatePipe", "", GetLastError());
 		}
 
 		// Ensure the read handle to the pipe for STDOUT is not inherited.
 		if (!SetHandleInformation(stdout_pipe_reader, HANDLE_FLAG_INHERIT, 0)) {
-			throw System_error("SetHandleInformation", "", GetLastError());
+			throw Win32_error("SetHandleInformation", "", GetLastError());
 		}
 
 		stdout_pipe_istream = new ifhstream(this, read_stdout);
@@ -229,12 +229,12 @@ void		Coprocess::spawn (const std::vector<std::string>& args)
 int		Coprocess::wait ()
 {
 	if (WaitForSingleObject(proc_handle, INFINITE) == WAIT_FAILED) {
-		throw System_error("WaitForSingleObject", "", GetLastError());
+		throw Win32_error("WaitForSingleObject", "", GetLastError());
 	}
 
 	DWORD			exit_code;
 	if (!GetExitCodeProcess(proc_handle, &exit_code)) {
-		throw System_error("GetExitCodeProcess", "", GetLastError());
+		throw Win32_error("GetExitCodeProcess", "", GetLastError());
 	}
 
 	return exit_code;
@@ -244,7 +244,7 @@ size_t		Coprocess::write_stdin (void* handle, const void* buf, size_t count)
 {
 	DWORD		bytes_written;
 	if (!WriteFile(static_cast<Coprocess*>(handle)->stdin_pipe_writer, buf, count, &bytes_written, nullptr)) {
-		throw System_error("WriteFile", "", GetLastError());
+		throw Win32_error("WriteFile", "", GetLastError());
 	}
 	return bytes_written;
 }
@@ -260,7 +260,7 @@ size_t		Coprocess::read_stdout (void* handle, void* buf, size_t count)
 		if (!ReadFile(static_cast<Coprocess*>(handle)->stdout_pipe_reader, buf, count, &bytes_read, nullptr)) {
 			const DWORD	read_error = GetLastError();
 			if (read_error != ERROR_BROKEN_PIPE) {
-				throw System_error("ReadFile", "", read_error);
+				throw Win32_error("ReadFile", "", read_error);
 			}
 			return 0;
 		}

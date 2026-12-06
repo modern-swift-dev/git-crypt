@@ -197,3 +197,20 @@ scenario_unlock_from_stdin_with_encrypted_file ()
 	assert_status 1
 	assert_contains "$stderr" "- is a git-crypt encrypted file, not a key file"
 }
+
+# System errors read "System error: ACTION: TARGET: REASON", on every
+# platform (on Windows, from the C runtime's errno or from GetLastError()).
+scenario_system_error_message_format ()
+{
+	new_encrypted_repo
+	# A directory where the key file should be: lock can't delete it.
+	rm .git/git-crypt/keys/default
+	mkdir .git/git-crypt/keys/default
+	run git-crypt lock
+	assert_status 1
+	case "$stderr" in
+		"git-crypt: System error: "*": .git/git-crypt/keys/default: "?*) ;;
+		*) fail "unexpected system error message: [$stderr]" ;;
+	esac
+	assert_not_contains "$stderr" "$(printf '\r')"
+}

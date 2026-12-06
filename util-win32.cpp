@@ -36,7 +36,7 @@
 #include <cstring>
 #include <algorithm>
 
-std::string System_error::message () const
+std::string Win32_error::message () const
 {
 	std::string	mesg(action);
 	if (!target.empty()) {
@@ -44,17 +44,27 @@ std::string System_error::message () const
 		mesg += target;
 	}
 	if (error) {
-		LPTSTR	error_message;
-		FormatMessageA(
+		mesg += ": ";
+		LPSTR	error_message = nullptr;
+		const DWORD	len = FormatMessageA(
 			FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
 			nullptr,
-			error,
+			static_cast<DWORD>(error),
 			MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
-			reinterpret_cast<LPTSTR>(&error_message),
+			reinterpret_cast<LPSTR>(&error_message),
 			0,
 			nullptr);
-		mesg += error_message;
-		LocalFree(error_message);
+		if (len) {
+			std::string	text(error_message, len);
+			LocalFree(error_message);
+			// FormatMessage ends the text with a newline ("\r\n")
+			while (!text.empty() && (text[text.size() - 1] == '\n' || text[text.size() - 1] == '\r')) {
+				text.erase(text.size() - 1);
+			}
+			mesg += text;
+		} else {
+			mesg += "error " + std::to_string(static_cast<unsigned long>(static_cast<DWORD>(error)));
+		}
 	}
 	return mesg;
 }
@@ -67,14 +77,14 @@ void	temp_fstream::open (std::ios_base::openmode mode)
 
 	DWORD			ret = GetTempPath(sizeof(tmpdir), tmpdir);
 	if (ret == 0) {
-		throw System_error("GetTempPath", "", GetLastError());
+		throw Win32_error("GetTempPath", "", GetLastError());
 	} else if (ret > sizeof(tmpdir) - 1) {
-		throw System_error("GetTempPath", "", ERROR_BUFFER_OVERFLOW);
+		throw Win32_error("GetTempPath", "", ERROR_BUFFER_OVERFLOW);
 	}
 
 	char			tmpfilename[MAX_PATH + 1];
 	if (GetTempFileName(tmpdir, TEXT("git-crypt"), 0, tmpfilename) == 0) {
-		throw System_error("GetTempFileName", "", GetLastError());
+		throw Win32_error("GetTempFileName", "", GetLastError());
 	}
 
 	filename = tmpfilename;
@@ -102,7 +112,7 @@ void	mkdir_parent (const std::string& path)
 		if (GetFileAttributes(prefix.c_str()) == INVALID_FILE_ATTRIBUTES) {
 			// prefix does not exist, so try to create it
 			if (!CreateDirectory(prefix.c_str(), nullptr)) {
-				throw System_error("CreateDirectory", prefix, GetLastError());
+				throw Win32_error("CreateDirectory", prefix, GetLastError());
 			}
 		}
 
@@ -123,7 +133,7 @@ void	touch_file (const std::string& filename)
 		if (error == ERROR_FILE_NOT_FOUND) {
 			return;
 		} else {
-			throw System_error("CreateFileA", filename, error);
+			throw Win32_error("CreateFileA", filename, error);
 		}
 	}
 	SYSTEMTIME	system_time;
@@ -134,7 +144,7 @@ void	touch_file (const std::string& filename)
 	if (!SetFileTime(fh, nullptr, nullptr, &file_time)) {
 		DWORD	error = GetLastError();
 		CloseHandle(fh);
-		throw System_error("SetFileTime", filename, error);
+		throw Win32_error("SetFileTime", filename, error);
 	}
 	CloseHandle(fh);
 }
@@ -146,7 +156,7 @@ void	remove_file (const std::string& filename)
 		if (error == ERROR_FILE_NOT_FOUND) {
 			return;
 		} else {
-			throw System_error("DeleteFileA", filename, error);
+			throw Win32_error("DeleteFileA", filename, error);
 		}
 	}
 }
@@ -161,11 +171,13 @@ void create_protected_file (const char* path) // TODO
 {
 }
 
-int util_rename (const char* from, const char* to)
+void util_rename (const char* from, const char* to)
 {
 	// rename() fails on Windows if the target exists, and deleting the target first
 	// would lose it if the rename then failed.  MoveFileEx replaces it in one step.
-	return MoveFileExA(from, to, MOVEFILE_REPLACE_EXISTING) ? 0 : -1;
+	if (!MoveFileExA(from, to, MOVEFILE_REPLACE_EXISTING)) {
+		throw Win32_error("MoveFileExA", to, GetLastError());
+	}
 }
 
 std::vector<std::string> get_directory_contents (const char* path)
@@ -180,7 +192,7 @@ std::vector<std::string> get_directory_contents (const char* path)
 	WIN32_FIND_DATAA		ffd;
 	HANDLE				h = FindFirstFileA(patt.c_str(), &ffd);
 	if (h == INVALID_HANDLE_VALUE) {
-		throw System_error("FindFirstFileA", patt, GetLastError());
+		throw Win32_error("FindFirstFileA", patt, GetLastError());
 	}
 	do {
 		if (std::strcmp(ffd.cFileName, ".") != 0 && std::strcmp(ffd.cFileName, "..") != 0) {
@@ -190,7 +202,7 @@ std::vector<std::string> get_directory_contents (const char* path)
 
 	DWORD				err = GetLastError();
 	if (err != ERROR_NO_MORE_FILES) {
-		throw System_error("FileNextFileA", patt, err);
+		throw Win32_error("FileNextFileA", patt, err);
 	}
 	FindClose(h);
 
