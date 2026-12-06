@@ -34,6 +34,7 @@
 #include <windows.h>
 #include <vector>
 #include <cstring>
+#include <algorithm>
 
 std::string System_error::message () const
 {
@@ -192,5 +193,7 @@ std::vector<std::string> get_directory_contents (const char* path)
 		throw System_error("FileNextFileA", patt, err);
 	}
 	FindClose(h);
+
+	std::sort(filenames.begin(), filenames.end());
 	return filenames;
 }
