@@ -1,6 +1,6 @@
 # Change Log
 
-## Unreleased
+## v0.10.0 (2026-12-31)
 * Fix `lock`, `unlock` and `status` for files whose names start with
   whitespace (`lock` and `unlock` failed for the whole repository).
 * `lock --all` now reports "this repository is already locked" (and exits
