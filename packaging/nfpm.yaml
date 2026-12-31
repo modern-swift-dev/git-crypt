@@ -40,7 +40,8 @@ overrides:
   archlinux:
     depends:
       - git
-      - openssl
+      # Arch's openssl package is OpenSSL 4 since December 2026.
+      - openssl-3
   apk:
     depends:
       - git

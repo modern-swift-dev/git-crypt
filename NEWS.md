@@ -31,6 +31,8 @@
   overwriting an existing key file now also restricts it.
 * Document how to revoke someone's access to future commits by hand
   ("Removing a collaborator" in doc/gpg.md); `rm-gpg-user` points to it.
+* The Arch Linux package depends on `openssl-3`.  Arch's `openssl` package is
+  now OpenSSL 4, so git-crypt stopped with "cannot open shared object file".
 
 ## v0.9.1 (2026-11-13)
 * Releases now include installer packages: a `.pkg` for macOS, an
